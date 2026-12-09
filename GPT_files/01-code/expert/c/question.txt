@@ -1,0 +1,91 @@
+10 secs, Maximum 256 MB available for Heap, Global, and Stack combined
+
+分析 main.cpp, 实现 code() 和 run().
+
+在 code(str) 函数中，你需要实现“求一个数的因子个数” 的函数并把它存储在 str 中。
+该函数的原型必须是 “int func(int)” 并且可以在 C 语言环境（C99）下执行/
+你可以修改和优化 func()
+
+在 run(n, str) 的函数中，你需要编写一个解释器来分析和执行 str 中的 C 代码。
+n 是 func() 函数的参数
+由于 run() 函数的参数只提供了 C代码和n, 你必须在 run() 函数中通过将str 翻译并执行来得到结果，否则无法通过考试。
+
+SCORE 越小越好。
+
+
+<main.cpp>
+
+#include <stdio.h>
+#include <time.h>
+
+void code(char str[10000]);
+int run(int n, char str[10000]);
+
+static char str[10000];
+
+static unsigned int random(void)
+{
+    static unsigned long long seed = 3;
+    return ((unsigned int)(seed = seed * 25214903917ULL + 11ULL));
+
+}
+
+int main(void)
+{
+    code (str);
+
+    clock_t SCORE=clock();
+    int RESULT = 0;
+
+    for(int tc=0; tc<1000; tc++)
+    {
+        int num = random() % 1000000001 + 1000000000;
+        RESULT += run(num, str);
+    }
+
+    if(RESULT != 24556)
+        RESULT = 100000000;
+    else
+        RESULT = 0;
+
+    SCORE = clock() - SCORE;
+
+    printf("RESULT: %d\n", RESULT + SCORE / (CLOCKS_PER_SEC / 1000));
+
+    return 0;
+}
+<\main.cpp>
+
+<solution.cpp>
+
+void code(char str[10000])
+{
+    char* s = (char*)"int func(int n)\
+    {\
+        int r=0;\
+        int c=1;\
+        \
+        while(1)\
+        {\
+            if(c>n) goto E;\
+            int b=n%c;\
+            if(b) goto C;\
+            r++;\
+        C:\
+            c++;\
+        }\
+E:\
+    return r;\
+    }";
+
+    int i=0;
+    while(*s!=0) str[i++]=*(s++);
+    str[i]=*s;
+}
+
+int run(int n, char str[10000])
+{
+    return 0;
+}
+
+<\solution.cpp>

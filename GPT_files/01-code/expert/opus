@@ -1,0 +1,117 @@
+#include <bits/stdc++.h>
+using namespace std;
+
+const int MAXE = 5051;
+bitset<MAXE> reach[100];
+short par[100][MAXE];   // item code = w*2 + type (type 0 = linear, 1 = prime)
+
+static char outbuf[1 << 25];
+int opos = 0;
+inline void flushOut() { fwrite(outbuf, 1, opos, stdout); opos = 0; }
+inline void writeStr(const char* s) {
+    while (*s) outbuf[opos++] = *s++;
+    if (opos > (1 << 25) - 1000) flushOut();
+}
+inline void writeInt(int x) {
+    char t[12]; int l = 0;
+    if (x == 0) t[l++] = '0';
+    while (x) { t[l++] = '0' + x % 10; x /= 10; }
+    while (l) outbuf[opos++] = t[--l];
+    if (opos > (1 << 25) - 1000) flushOut();
+}
+
+vector<int> simplePerm(int m) {           // m >= 4, values 1..m
+    vector<int> p;
+    if (m % 2 == 0) {
+        for (int v = 2; v <= m; v += 2) p.push_back(v);
+        for (int v = 1; v < m; v += 2) p.push_back(v);
+    } else {
+        int r = m / 2;
+        for (int v = 2; v <= 2 * r; v += 2) p.push_back(v);
+        p.push_back(1);
+        p.push_back(2 * r + 1);
+        for (int v = 3; v <= 2 * r - 1; v += 2) p.push_back(v);
+    }
+    return p;
+}
+
+int main() {
+    // knapsack precomputation
+    reach[0][0] = 1;
+    for (int W = 1; W <= 99; W++) {
+        for (int w = 1; w <= W; w++) {
+            for (int type = 0; type < 2; type++) {
+                if (type == 1 && w < 3) continue;
+                int val = (type == 0) ? w * (w + 1) / 2 : 1;
+                bitset<MAXE> nb = (reach[W - w] << val) & ~reach[W];
+                for (int e = nb._Find_first(); e < MAXE; e = nb._Find_next(e))
+                    par[W][e] = (short)(w * 2 + type);
+                reach[W] |= nb;
+            }
+        }
+    }
+
+    int TC;
+    if (scanf("%d", &TC) != 1) return 0;
+    while (TC--) {
+        int Q; scanf("%d", &Q);
+        while (Q--) {
+            int n, K; scanf("%d %d", &n, &K);
+            int e = K - n;
+            if (e < 0 || e >= MAXE || !reach[n - 1][e]) { writeStr("NO\n"); continue; }
+
+            // recover chosen nodes
+            vector<pair<int,int>> items;   // (w, type)
+            int W = n - 1;
+            while (W > 0) {
+                int code = par[W][e];
+                int w = code / 2, type = code % 2;
+                items.push_back({w, type});
+                e -= (type == 0) ? w * (w + 1) / 2 : 1;
+                W -= w;
+            }
+
+            // build chain
+            vector<int> cur = {1};
+            int rootType = 0;                // 0 leaf/prime, 1 inc, 2 dec
+            for (auto [w, type] : items) {
+                int m = w + 1, s = cur.size();
+                vector<int> nx;
+                nx.reserve(s + w);
+                if (type == 0) {
+                    if (rootType == 1) {     // decreasing
+                        for (int v = s + w; v > s; v--) nx.push_back(v);
+                        for (int x : cur) nx.push_back(x);
+                        rootType = 2;
+                    } else {                 // increasing
+                        for (int x : cur) nx.push_back(x);
+                        for (int v = s + 1; v <= s + w; v++) nx.push_back(v);
+                        rootType = 1;
+                    }
+                } else {
+                    vector<int> sp = simplePerm(m);
+                    int v0 = sp[0];          // replace position 0 by block
+                    for (int i = 0; i < m; i++) {
+                        if (i == 0) {
+                            for (int x : cur) nx.push_back(v0 - 1 + x);
+                        } else {
+                            int v = sp[i];
+                            nx.push_back(v < v0 ? v : v + s - 1);
+                        }
+                    }
+                    rootType = 0;
+                }
+                cur.swap(nx);
+            }
+
+            writeStr("YES\n");
+            for (int i = 0; i < n; i++) {
+                if (i) outbuf[opos++] = ' ';
+                writeInt(cur[i]);
+            }
+            outbuf[opos++] = '\n';
+        }
+    }
+    flushOut();
+    return 0;
+}

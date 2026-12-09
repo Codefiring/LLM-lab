@@ -1,0 +1,40 @@
+#include <cstdio>
+unsigned char P[100][4951];
+char B[1<<16];int L,A[256],h,t,o;
+void pc(char c){B[L++]=c;if(L==1<<16)fwrite(B,1,L,stdout),L=0;}
+void pi(int x){if(x>9)pi(x/10);pc(48+x%10);}
+void ps(const char*s){while(*s)pc(*s++);}
+int rd(){int x=0,c=getchar();while(c<48)c=getchar();while(c>47)x=x*10+c-48,c=getchar();return x;}
+void ad(int v){A[t++]=v-o;}
+int main(){
+    P[0][0]=1;
+    for(int W=1;W<100;W++)for(int w=1;w<=W;w++)for(int k=0;k<=(w>2);k++){
+        int v=k?1:w*(w+1)/2,M=(W-w)*(W-w+1)/2;
+        for(int e=0;e<=M;e++)if(P[W-w][e]&&!P[W][e+v])P[W][e+v]=w*2+k;
+    }
+    for(int T=rd();T--;)for(int Q=rd();Q--;){
+        int n=rd(),e=rd()-n,d=0;
+        if(e<0||e>n*(n-1)/2||!P[n-1][e]){ps("NO\n");continue;}
+        h=t=128;o=0;A[t++]=1;
+        for(int W=n-1;W;){
+            int c=P[W][e],w=c>>1,s=t-h,m=w+1,g=m-m%2,v;W-=w;
+            if(c&1){                       // 单纯节点：块替换首元素 2
+                o++;
+                for(v=4;v<=g;v+=2)ad(v+s-1);
+                ad(1);if(m&1)ad(m+s-1);
+                for(v=3;v<g;v+=2)ad(v+s-1);
+                d=0;e--;
+            }else if(d==1){                // 递减线性节点（前插）
+                for(v=s+1;v<=s+w;v++)A[--h]=v-o;
+                d=2;e-=w*(w+1)/2;
+            }else{                         // 递增线性节点（后接）
+                for(v=s+1;v<=s+w;v++)ad(v);
+                d=1;e-=w*(w+1)/2;
+            }
+        }
+        ps("YES\n");
+        for(int i=h;i<t;i++){if(i>h)pc(' ');pi(A[i]+o);}
+        pc('\n');
+    }
+    fwrite(B,1,L,stdout);
+}

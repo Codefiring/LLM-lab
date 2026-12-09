@@ -1,0 +1,109 @@
+#include <cstdio>
+#include <cstdint>
+#include <vector>
+using namespace std;
+typedef uint64_t u64;
+enum { N = 100 };
+
+// Gb[n]: bit v set  <=>  a permutation of length n with exactly n+v segments exists.
+// Gw[n][v]: witness, code = (m<<1)|type : one heavy child of size m (rest are leaves),
+//           type 0 = linear root (k = n-m+1 children), type 1 = prime root.
+static vector<u64> Gb[N + 1];
+static uint8_t Gw[N + 1][4951];
+
+static int C2(int x) { return x * (x - 1) / 2; }
+static inline bool bit(const vector<u64>& b, int v) {
+    return v >= 0 && v < (int)b.size() * 64 && ((b[v >> 6] >> (v & 63)) & 1);
+}
+
+static void precompute() {
+    Gb[1].assign(1, 1); // g[1] = {0}
+    for (int n = 2; n <= N; n++) {
+        int mv = C2(n);
+        Gb[n].assign(mv / 64 + 1, 0);
+        auto put = [&](int v, uint8_t c) {
+            if (v <= mv && !bit(Gb[n], v)) { Gb[n][v >> 6] |= 1ULL << (v & 63); Gw[n][v] = c; }
+        };
+        put(C2(n), 0);       // identity: linear root, all leaves
+        if (n >= 4) put(1, 1); // simple permutation: prime root, all leaves
+        for (int m = 2; m <= n - 1; m++) { // one heavy child of size m
+            int k = n - m + 1, base = C2(k);
+            for (int wi = 0; wi < (int)Gb[m].size(); wi++) {
+                u64 x = Gb[m][wi];
+                while (x) {
+                    int b = __builtin_ctzll(x); x &= x - 1;
+                    int u = wi * 64 + b;
+                    put(base + u, uint8_t(m << 1));             // linear root
+                    if (k >= 4) put(1 + u, uint8_t(m << 1 | 1)); // prime root
+                }
+            }
+        }
+    }
+}
+
+// pdir: direction of the parent linear node (+1 increasing, -1 decreasing, 0 free).
+// Neighbouring linear nodes must alternate direction, otherwise the canonical
+// decomposition merges them and the segment count would increase.
+static void build(int n, int v, int off, vector<int>& out, int pdir) {
+    if (n == 1) { out.push_back(off + 1); return; }
+    uint8_t c = Gw[n][v];
+    int m = c >> 1, type = c & 1, k = m ? n - m + 1 : n;
+    int u = type ? v - 1 : v - C2(k);
+    if (type == 0) { // linear
+        if (pdir != 1) { // increasing: heavy child first, then leaves
+            if (m > 1) build(m, u, off, out, 1);
+            for (int i = m; i < n; i++) out.push_back(off + i + 1);
+        } else {         // decreasing: highest ranges first: leaves descending, heavy child last
+            for (int i = n - 1; i >= m; i--) out.push_back(off + i + 1);
+            if (m > 1) build(m, u, off, out, -1);
+        }
+    } else { // prime root: simple quotient of size k over [heavy child, leaves...]
+        int pre = off; // value-range index of the heavy child is 0, leaves are 1..k-1
+        int q[N + 1], p = 0;
+        for (int e = 2; e <= k; e += 2) q[p++] = e;          // 2,4,... (<=k)
+        if (k & 1) { q[p++] = 1; q[p++] = k; }               // odd k: insert 1,k
+        for (int o = 1; o <= k - 1; o += 2) if (!(k & 1) || o != 1) q[p++] = o;
+        // child 0 = heavy (lowest value range) when m>0; leaves are the rest
+        for (int t = 0; t < k; t++) {
+            int idx = q[t] - 1;
+            if (m && idx == 0) build(m, u, pre, out, 0);
+            else out.push_back(pre + m + (m ? idx : idx + 1));
+        }
+    }
+}
+
+static char obuf[1 << 16];
+static int opos = 0;
+static inline void flushout() { fwrite(obuf, 1, opos, stdout); opos = 0; }
+static inline void wc(char c) { if (opos >= (1 << 16) - 32) flushout(); obuf[opos++] = c; }
+static inline void ws(const char* s) { while (*s) wc(*s++); }
+static inline void wi(int x) {
+    char t[12]; int l = 0;
+    if (!x) t[l++] = '0';
+    while (x) { t[l++] = char('0' + x % 10); x /= 10; }
+    while (l) wc(t[--l]);
+}
+
+int main() {
+    precompute();
+    int TC;
+    if (scanf("%d", &TC) != 1) return 0;
+    while (TC--) {
+        int Q;
+        scanf("%d", &Q);
+        while (Q--) {
+            int n, K;
+            scanf("%d %d", &n, &K);
+            int v = K - n;
+            if (!bit(Gb[n], v) || v > C2(n)) { ws("NO\n"); continue; }
+            ws("YES\n");
+            vector<int> out;
+            out.reserve(n);
+            build(n, v, 0, out, 0);
+            for (int i = 0; i < n; i++) { if (i) wc(' '); wi(out[i]); }
+            wc('\n');
+        }
+    }
+    flushout();
+    return 0;
+}

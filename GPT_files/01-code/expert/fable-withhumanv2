@@ -2,9 +2,11 @@
 #include <string.h>
 typedef unsigned long long U;
 #define B(c, w) (g[c][(w) >> 6] >> ((w) & 63) & 1)
+#define OB (1 << 16)
 
 static U g[100][79], h[79];            /* g[c] 第 w 位: 代价 c、价值 w 可行 */
-static char ib[1 << 14], ob[1 << 14];
+static char ib[1 << 14], ob[OB], tb[101][4];
+static unsigned char ln[101];
 static int il, ip, op;
 
 static int gc(void) {
@@ -27,6 +29,13 @@ static void sh(U *d, const U *s, int n, int b) {   /* d |= s << b, s 只有前 n
 
 int main(void) {
     int T, Q, n, c, d, e, w, i, s, t, v;
+    for (v = 1; v <= 100; v++) {                   /* tb[v] = "v ", ln[v] = 长度 */
+        char *p = tb[v];
+        if (v > 99) *p++ = '1';
+        if (v > 9) *p++ = '0' + v / 10 % 10;
+        *p++ = '0' + v % 10; *p++ = ' ';
+        ln[v] = (unsigned char)(p - tb[v]);
+    }
     g[0][0] = 1;
     for (c = 1; c < 100; c++) {
         for (e = 0; e < c; e++) { d = c - e; sh(g[c], g[e], e * (e + 1) / 128 + 1, d * (d + 1) / 2); }
@@ -41,7 +50,7 @@ int main(void) {
             unsigned char a[200];
             int L = 100, R = 101, up = 1;
             n = rd(); w = rd() - n; c = n - 1;
-            if (op > (int)sizeof ob - 400) { fwrite(ob, 1, op, stdout); op = 0; }
+            if (op > OB - 400) { fwrite(ob, 1, op, stdout); op = 0; }
             if (w < 0 || !B(c, w)) { memcpy(ob + op, "NO\n", 3); op += 3; continue; }
             memcpy(ob + op, "YES\n", 4); op += 4;
             a[100] = 1;
@@ -60,12 +69,8 @@ int main(void) {
                     c -= d; w--;
                 } else d--;
             }
-            for (i = L; i < R; i++) {
-                v = a[i];
-                if (v > 99) { memcpy(ob + op, "100", 3); op += 3; }
-                else { if (v > 9) ob[op++] = '0' + v / 10; ob[op++] = '0' + v % 10; }
-                ob[op++] = i + 1 < R ? ' ' : '\n';
-            }
+            for (i = L; i < R; i++) { memcpy(ob + op, tb[a[i]], 4); op += ln[a[i]]; }
+            ob[op - 1] = '\n';
         }
     fwrite(ob, 1, op, stdout);
     return 0;

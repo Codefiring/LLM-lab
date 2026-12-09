@@ -1,0 +1,72 @@
+#include <stdio.h>
+#include <string.h>
+typedef unsigned long long U;
+#define B(c, w) (g[c][(w) >> 6] >> ((w) & 63) & 1)
+
+static U g[100][79], h[79];            /* g[c] 第 w 位: 代价 c、价值 w 可行 */
+static char ib[1 << 14], ob[1 << 14];
+static int il, ip, op;
+
+static int gc(void) {
+    if (ip == il) { il = (int)fread(ib, 1, sizeof ib, stdin); ip = 0; if (!il) return -1; }
+    return ib[ip++];
+}
+static int rd(void) {
+    int c = gc(), x = 0;
+    while (c >= 0 && c < '0') c = gc();
+    while (c >= '0') { x = x * 10 + c - '0'; c = gc(); }
+    return x;
+}
+static void sh(U *d, const U *s, int n, int b) {   /* d |= s << b, s 只有前 n 个字非零 */
+    int q = b >> 6, t = b & 63, i;
+    for (i = 0; i < n; i++) {
+        d[i + q] |= s[i] << t;
+        d[i + q + 1] |= s[i] >> 1 >> (63 - t);
+    }
+}
+
+int main(void) {
+    int T, Q, n, c, d, e, w, i, s, t, v;
+    g[0][0] = 1;
+    for (c = 1; c < 100; c++) {
+        for (e = 0; e < c; e++) { d = c - e; sh(g[c], g[e], e * (e + 1) / 128 + 1, d * (d + 1) / 2); }
+        if (c > 2) {
+            e = c - 3;
+            for (i = 0; i <= e * (e + 1) / 128; i++) h[i] |= g[e][i];
+            sh(g[c], h, e * (e + 1) / 128 + 1, 1);
+        }
+    }
+    for (T = rd(); T-- > 0;)
+        for (Q = rd(); Q-- > 0;) {
+            unsigned char a[200];
+            int L = 100, R = 101, up = 1;
+            n = rd(); w = rd() - n; c = n - 1;
+            if (op > (int)sizeof ob - 400) { fwrite(ob, 1, op, stdout); op = 0; }
+            if (w < 0 || !B(c, w)) { memcpy(ob + op, "NO\n", 3); op += 3; continue; }
+            memcpy(ob + op, "YES\n", 4); op += 4;
+            a[100] = 1;
+            for (d = c; c && d;) {                 /* 线性节点, d 不增, 方向交替 */
+                t = d * (d + 1) / 2;
+                if (d <= c && t <= w && B(c - d, w - t)) {
+                    for (s = R - L, i = 1; i <= d; i++)
+                        if (up) a[R++] = s + i; else a[--L] = s + i;
+                    up ^= 1; c -= d; w -= t;
+                } else d--;
+            }
+            for (d = c; c;) {                      /* simple 节点, d 不增 */
+                if (d <= c && B(c - d, w - 1)) {
+                    for (s = R - L, i = d; i; i--)
+                        if (i & 1) a[--L] = s + i; else a[R++] = s + i;
+                    c -= d; w--;
+                } else d--;
+            }
+            for (i = L; i < R; i++) {
+                v = a[i];
+                if (v > 99) { memcpy(ob + op, "100", 3); op += 3; }
+                else { if (v > 9) ob[op++] = '0' + v / 10; ob[op++] = '0' + v % 10; }
+                ob[op++] = i + 1 < R ? ' ' : '\n';
+            }
+        }
+    fwrite(ob, 1, op, stdout);
+    return 0;
+}

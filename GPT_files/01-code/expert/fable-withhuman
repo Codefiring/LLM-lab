@@ -1,0 +1,57 @@
+#include <stdio.h>
+#include <string.h>
+
+static unsigned char g[100][4951]; /* g[c][w]: 0=不可行, d=线性操作, 100+d=simple操作 */
+static char o[1 << 16];
+
+int main(void) {
+    int T, Q, n, k, c, d, e, w, i, s, v, p = 0;
+    g[0][0] = 1;
+    for (c = 1; c < 100; c++)
+        for (d = 1; d <= c; d++) {
+            e = c - d;
+            for (w = e * (e + 1) / 2; w >= 0; w--)
+                if (g[e][w]) {
+                    g[c][w + d * (d + 1) / 2] = d;
+                    if (d > 2) g[c][w + 1] = 100 + d;
+                }
+        }
+    if (scanf("%d", &T) != 1) return 0;
+    while (T--) {
+        scanf("%d", &Q);
+        while (Q--) {
+            int a[201], L = 100, R = 101, up = 1;
+            scanf("%d %d", &n, &k);
+            if (p > 65000) { fwrite(o, 1, p, stdout); p = 0; }
+            c = n - 1; w = k - n;
+            if (w < 0 || w > c * (c + 1) / 2 || !g[c][w]) {
+                memcpy(o + p, "NO\n", 3); p += 3; continue;
+            }
+            memcpy(o + p, "YES\n", 4); p += 4;
+            a[100] = 1;
+            while (c) {
+                d = g[c][w]; s = R - L;
+                if (d > 100) {                 /* simple 节点 */
+                    d -= 100; w--;
+                    for (i = d; i; i--)
+                        if (i & 1) a[--L] = s + i; else a[R++] = s + i;
+                } else {                       /* 线性节点,方向交替 */
+                    w -= d * (d + 1) / 2;
+                    for (i = 1; i <= d; i++)
+                        if (up) a[R++] = s + i; else a[--L] = s + i;
+                    up ^= 1;
+                }
+                c -= d;
+            }
+            for (i = L; i < R; i++) {
+                v = a[i];
+                if (v > 99) { o[p++] = '1'; v -= 100; o[p++] = '0' + v / 10; }
+                else if (v > 9) o[p++] = '0' + v / 10;
+                o[p++] = '0' + v % 10;
+                o[p++] = i + 1 < R ? ' ' : '\n';
+            }
+        }
+    }
+    fwrite(o, 1, p, stdout);
+    return 0;
+}

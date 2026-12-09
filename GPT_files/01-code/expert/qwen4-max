@@ -1,0 +1,145 @@
+#include <bits/stdc++.h>
+using namespace std;
+typedef unsigned long long u64;
+static const int MN = 100, MV = 4951;
+
+// H[m][t]: t components each of size >=2, total m leaves, bitset of achievable sums of g-values
+static vector<u64> Hb[101][51];
+static vector<int> Hw[101][51]; // witness: s | (w<<7)
+static vector<u64> Gb[101];     // g[n]: achievable (K-n)
+static int Gw[101][MV];         // witness: type | m<<1 | t<<8 | u<<14
+
+static inline int C2(int x){ return x*(x-1)/2; }
+static inline bool gb(const vector<u64>& b, int v){
+    return v >= 0 && v < (int)b.size()*64 && ((b[v>>6]>>(v&63))&1);
+}
+
+// B |= A << sh, record witness for newly set bits
+static void orshift(vector<u64>& B, vector<int>& Bw, const vector<u64>& A, int sh, int code){
+    int ws = sh>>6, bs = sh&63, la = A.size(), lb = B.size();
+    for(int i=0;i<la;i++){
+        u64 x = A[i]; if(!x) continue;
+        int j = i+ws; if(j>=lb) break;
+        u64 lo = x<<bs;
+        u64 nw = lo & ~B[j];
+        if(nw){ B[j]|=lo; do{ int p=__builtin_ctzll(nw); nw&=nw-1; Bw[(j<<6)+p]=code; }while(nw); }
+        if(bs && j+1<lb){
+            u64 hi = x>>(64-bs);
+            if(hi){
+                u64 nw2 = hi & ~B[j+1];
+                if(nw2){ B[j+1]|=hi; do{ int p=__builtin_ctzll(nw2); nw2&=nw2-1; Bw[((j+1)<<6)+p]=code; }while(nw2); }
+            }
+        }
+    }
+}
+
+static void precompute(){
+    Gb[1].assign(1,1); Gw[1][0]=0;
+    Hb[1][1]=Gb[1];
+    for(int n=2;n<=MN;n++){
+        for(int t=2;t<=n/2;t++){
+            int mv = C2(n-2*(t-1)) + (t-1);
+            int words = mv/64+1;
+            Hb[n][t].assign(words,0);
+            Hw[n][t].assign(words*64,0);
+            for(int s=2;s<=n-2*(t-1);s++){
+                const vector<u64>& A = Hb[n-s][t-1];
+                const vector<u64>& Gs = Gb[s];
+                for(int wi=0;wi<(int)Gs.size();wi++){
+                    u64 x = Gs[wi];
+                    while(x){ int b=__builtin_ctzll(x); x&=x-1; int w=wi*64+b;
+                        orshift(Hb[n][t], Hw[n][t], A, w, s|(w<<7));
+                    }
+                }
+            }
+        }
+        int mv = C2(n);
+        Gb[n].assign(mv/64+1,0);
+        auto setG=[&](int v,int code){
+            if(v<=mv && !gb(Gb[n],v)){ Gb[n][v>>6]|=1ULL<<(v&63); Gw[n][v]=code; }
+        };
+        setG(C2(n), 0);            // linear root, all leaves (identity permutation)
+        if(n>=4) setG(1, 1);       // prime root, all leaves (simple permutation)
+        for(int m=2;m<=n;m++){
+            int leaves = n-m;
+            for(int t=1;t<=m/2;t++){
+                int k = t+leaves;
+                bool lin = k>=2, pri = k>=4;
+                if(!lin && !pri) continue;
+                int base = C2(k);
+                const vector<u64>& F = Hb[m][t];
+                for(int wi=0;wi<(int)F.size();wi++){
+                    u64 x = F[wi];
+                    while(x){ int b=__builtin_ctzll(x); x&=x-1; int u=wi*64+b;
+                        if(lin) setG(base+u, (m<<1)|(t<<8)|(u<<14));
+                        if(pri) setG(1+u, 1|(m<<1)|(t<<8)|(u<<14));
+                    }
+                }
+            }
+        }
+        Hb[n][1] = Gb[n];
+    }
+}
+
+// pdir: direction of parent linear node (+1 increasing, -1 decreasing, 0 none).
+// Linear nodes must alternate direction with their linear parent, otherwise they merge and produce extra segments.
+static void build(int n,int v,int off,vector<int>& out,int pdir){
+    if(n==1){ out.push_back(off+1); return; }
+    int code = Gw[n][v];
+    int type = code&1, m = (code>>1)&127, t = (code>>8)&63, u = code>>14;
+    int sz[101], val[101], k=0;
+    int mm=m, tt=t, uu=u;
+    while(tt>=2){
+        int c = Hw[mm][tt][uu];
+        int s = c&127, w = c>>7;
+        sz[k]=s; val[k]=w; k++;
+        mm-=s; tt--; uu-=w;
+    }
+    if(tt==1){ sz[k]=mm; val[k]=uu; k++; }
+    int leaves = n-m;
+    for(int i=0;i<leaves;i++){ sz[k]=1; val[k]=0; k++; }
+    if(type==0){
+        int d = (pdir==1)? -1 : 1;
+        if(d==1){
+            int acc=off;
+            for(int j=0;j<k;j++){ build(sz[j],val[j],acc,out,1); acc+=sz[j]; }
+        } else {
+            int suff=off+n;
+            for(int j=0;j<k;j++){ suff-=sz[j]; build(sz[j],val[j],suff,out,-1); }
+        }
+    } else {
+        int offc[101], acc=off;
+        for(int j=0;j<k;j++){ offc[j]=acc; acc+=sz[j]; }
+        int q[101]; // simple permutation quotient, exists for all k>=4
+        if(k%2==0){ int p=0; for(int e=2;e<=k;e+=2)q[p++]=e; for(int o=1;o<=k-1;o+=2)q[p++]=o; }
+        else { int p=0; for(int e=2;e<=k-1;e+=2)q[p++]=e; q[p++]=1; q[p++]=k; for(int o=3;o<=k-2;o+=2)q[p++]=o; }
+        for(int p=0;p<k;p++){ int j=q[p]-1; build(sz[j],val[j],offc[j],out,0); }
+    }
+}
+
+static char obuf[1<<22]; static int opos=0;
+static inline void flushout(){ fwrite(obuf,1,opos,stdout); opos=0; }
+static inline void wc(char c){ if(opos>= (1<<22)-32) flushout(); obuf[opos++]=c; }
+static inline void ws(const char* s){ while(*s) wc(*s++); }
+static inline void wi(int x){ char t[12]; int l=0; if(x==0)t[l++]='0'; while(x){t[l++]='0'+x%10;x/=10;} while(l)wc(t[--l]); }
+
+int main(){
+    precompute();
+    int TC;
+    if(scanf("%d",&TC)!=1) return 0;
+    while(TC--){
+        int Q; scanf("%d",&Q);
+        while(Q--){
+            int N,K; scanf("%d %d",&N,&K);
+            int v = K-N;
+            if(v<0 || v>C2(N) || !gb(Gb[N],v)){ ws("NO\n"); continue; }
+            ws("YES\n");
+            vector<int> out; out.reserve(N);
+            build(N,v,0,out,0);
+            for(int i=0;i<N;i++){ if(i)wc(' '); wi(out[i]); }
+            wc('\n');
+        }
+    }
+    flushout();
+    return 0;
+}

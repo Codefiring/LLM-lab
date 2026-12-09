@@ -1,0 +1,53 @@
+
+#include <bits/stdc++.h>
+using namespace std;
+
+using B = bitset<4951>;
+B dp[100], pref;
+
+void build(int c, int e, int s=1, int b=0) {
+    if (!c) { cout << b+s; return; }
+    for (int d=1; d<=c; ++d) {
+        int t=d*(d+1)/2;
+        if (e>=t && dp[c-d][e-t]) {
+            build(c-d,e-t,-s,b+s*(c+2));
+            for (int x=d; x; --x) cout << ' ' << b+s*x;
+            return;
+        }
+        if (d>=3 && dp[c-d][e-1]) {
+            build(c-d,e-1,s,b+s);
+            int m=d+1;
+            auto out=[&](int x){
+                cout << ' ' << b+s*(x==1?1:x+c-d);
+            };
+            for (int x=4; x<=m; x+=2) out(x);
+            out(1);
+            if (m&1) out(m);
+            for (int x=3; x<m; x+=2) out(x);
+            return;
+        }
+    }
+}
+
+int main() {
+    ios::sync_with_stdio(false); cin.tie(nullptr);
+    dp[0][0]=1;
+    for (int c=1; c<100; ++c) {
+        for (int d=1; d<=c; ++d)
+            dp[c] |= dp[c-d] << (d*(d+1)/2);
+        if (c>=3) dp[c] |= (pref |= dp[c-3]) << 1;
+    }
+    int T,Q,n,k; cin >> T;
+    while (T--) {
+        cin >> Q;
+        while (Q--) {
+            cin >> n >> k;
+            if (k<n || !dp[n-1][k-n]) cout << "NO\n";
+            else {
+                cout << "YES\n";
+                build(n-1,k-n);
+                cout << '\n';
+            }
+        }
+    }
+}

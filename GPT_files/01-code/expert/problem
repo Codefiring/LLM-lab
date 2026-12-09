@@ -1,0 +1,51 @@
+[Restrictions]
+Execution Time: 1 sec (C/C++)
+Memory Limit: Maximum 256MB is available for heap and static memory combined (Note: Maximum 1MB can be used for stack)
+
+Consider a permutation p1,p2,...,pn, of length N
+A contiguous subsegment pl, pl+1, ... pr is called a "segment" if, after sorting this subsegment, its elements form asset of consecutive integers.
+For example, [7,8,9]. [3,1,5,4,2], [4,3],[2] are segments, while [3,5], [5,3] are not.
+Every permutation has N(N+1)/2 contiguous subsegments.
+Given two numbers, N and K, find and output any permutation of length N that contains exactly K contiguous subsegments that are segments as defined above.
+
+[Input]
+The first line contains TC, the number of test cases.
+The subsequent lines contain TC test cases, each on a separate line. Each test case is structured as follows:
+
+- The first line contains Q, which represents the number of queries. (1<=Q<=10^4)
+- The next Q lines each contain two integers, N and K. (1<=N<=100, 1<=K<=N(N+1)/2)
+
+The input is given in a format where a single test case contains multiple queries.
+A test case is considered correct only if all of its queries are answered correctly.
+
+
+[Output]
+
+For each test case and each query
+
+- if no such permutation exists, print "NO" on a single line.
+- if such a permutation does exist, print two lines. The first line should contain "YES", and the second line should contain a permutation that satisfies the conditions.
+
+
+input example:
+2
+4
+1 1
+5 6
+5 8
+5 10
+2
+5 15
+100 1
+
+output example
+YES
+1
+YES
+2 4 1 5 3
+NO
+YES
+2 3 1 4 5
+YES
+1 2 3 4 5
+NO

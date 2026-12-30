@@ -1,0 +1,587 @@
+如果将 PQC 迁移研究分为 **传统程序分析驱动（Non-AI）** 和 **大模型辅助驱动（AI-assisted）** 两条技术路线，两者的核心区别在于：
+
+- **Non-AI：** 解决密码资产的精确识别、确定性分析、安全验证和规模化自动化问题。
+- **AI-assisted：** 解决密码使用场景的语义理解、复杂代码推理、迁移决策、自动代码改造和测试生成问题。
+
+AI 并不是每一个环节都有明显优势。尤其在密码学领域，分析结果的正确性、可复现性和可验证性比生成能力更重要。
+
+结合你之前的 LLVM、CodeQL、LLM Assist Fuzzing、Agent Security 研究经验，以及研究所对先进 AI 算力的限制，我建议从以下角度进行技术路线对比。
+
+# **一、PQC 迁移研究点全景对比**
+
+| 研究方向              | Non-AI 技术路线            | AI-assisted 技术路线  | AI 增益预估 |
+| ----------------- | ---------------------- | ----------------- | ------- |
+| 密码 API 识别         | AST、规则匹配               | 语义识别、未知 API 推断    | 低       |
+| 自定义密码算法识别         | IR 特征、符号执行             | 代码语义分析            | 高       |
+| 二进制密码识别           | 常量、指令特征、数据流            | 反编译语义理解           | 高       |
+| CBOM 生成           | 静态扫描、依赖分析              | 上下文补全、资产关联        | 中       |
+| 密码用途识别            | 污点分析、调用链               | 业务语义推理            | 很高      |
+| 密码风险评估            | 规则引擎                   | 多维上下文推理           | 高       |
+| 迁移影响分析            | 调用图、数据流图               | 跨文件语义分析           | 高       |
+| 迁移方案生成            | 预定义迁移规则                | 自适应迁移方案           | 很高      |
+| 代码自动迁移            | AST Rewrite、Coccinelle | Agent 自动修改代码      | 很高      |
+| Crypto Agility 改造 | 接口抽象、设计模式              | 架构理解与重构           | 很高      |
+| 差分验证              | Differential Testing   | 自动生成测试 Oracle     | 高       |
+| PQC Fuzzing       | AFL++、状态机分析            | Harness 与 Seed 生成 | 高       |
+| 性能优化              | Profiling、SIMD         | 优化策略及代码生成         | 中       |
+| 侧信道检测             | dudect、动态分析            | 辅助定位和解释           | 低       |
+| 密码学正确性验证          | KAT、形式化验证              | 辅助生成验证条件          | 低       |
+
+这里的 AI 增益属于技术潜力评估，并非实际实验测量结果。
+
+### **AI 在各迁移环节的潜在增益**
+
+传统技术适用性
+
+AI 辅助增益
+
+密码资产发现
+
+密码语义理解
+
+CBOM 构建
+
+迁移影响分析
+
+自动代码迁移
+
+密码敏捷改造
+
+测试生成
+
+差分安全验证
+
+形式化验证
+
+示意性评分，满分100；两个维度独立，不代表实测准确率或效率。
+
+# **二、六个最值得引入 AI 的研究方向**
+
+## **1. Semantic CBOM：语义级密码资产发现**
+
+传统 CBOM 工具能够发现使用了什么密码算法，但是不一定能理解为什么使用该算法。
+
+例如：
+
+```
+EVP_PKEY_sign(ctx, sig, &siglen, data, datalen);
+```
+
+传统静态分析可以识别：
+
+- 密码 API
+- 密钥类型及长度（在能够解析参数时）
+- 调用位置
+- 上下游数据流
+
+但企业迁移真正需要知道的是：这是固件签名、用户认证、设备身份认证、许可证验证，还是安全启动？
+
+这些不同的用途将决定完全不同的迁移策略。
+
+**传统 CBOM**
+
+Algorithm: RSA-2048\
+API: EVP_PKEY_sign\
+File: security.c\
+Line: 128\
+Library: OpenSSL\
+Quantum-safe: No
+
+**Semantic CBOM**
+
+Algorithm: RSA-2048\
+Purpose: Firmware signing\
+Trust boundary: Bootloader\
+Lifecycle: 10 years\
+Dependency: Secure Boot\
+Migration risk: High\
+Candidate: ML-DSA
+
+右侧是期望生成的语义信息示例，生命周期等字段必须通过实际产品资料验证，不能让 AI 自行编造。
+
+### **研究创新点**
+
+构建 **Cryptographic Semantic Graph（密码语义图）**，融合 Call Graph、Data Flow Graph、Control Flow Graph、Trust Boundary、Crypto Asset 和 Business Context。
+
+传统程序分析提供确定性证据，LLM 负责语义推断。
+
+这比单纯使用 LLM 扫描代码生成 CBOM 更有研究价值。
+
+## **2. PQC Migration Impact Analysis：迁移影响分析**
+
+我认为这是非常适合你现有技术积累的研究方向。
+
+假设需要将某个模块的 ECDSA 签名迁移为 ML-DSA-65。
+
+原有代码：
+
+```
+#define SIGNATURE_SIZE 64
+
+struct firmware_header {
+    uint32_t version;
+    uint8_t signature[SIGNATURE_SIZE];
+};
+```
+
+签名长度从64字节增加到3309字节，影响的可能不仅仅是当前结构体。
+
+密码算法迁移引发的跨模块影响传播示意
+
+| 分析能力        | 传统方法           | AI 辅助   |
+| ----------- | -------------- | ------- |
+| Buffer 长度传播 | LLVM Data Flow | 辅助解释    |
+| 结构体依赖       | AST、类型分析       | 辅助解释    |
+| 序列化格式       | 规则、数据流分析       | 自动理解格式  |
+| 跨进程依赖       | IPC 建模         | 语义关联    |
+| 跨仓库依赖       | 依赖图、接口分析       | 跨仓库代码理解 |
+| 业务兼容性       | 人工规则           | 业务逻辑推理  |
+| 迁移影响报告      | 模板生成           | 上下文分析   |
+
+### **研究创新点**
+
+**Crypto Change Impact Analysis（CCIA）**
+
+将密码算法变化抽象为一组属性变化：
+
+\\[ \Delta C=(\Delta K,\Delta S,\Delta M,\Delta P,\Delta A) \\]
+
+其中：
+
+| 属性 | 含义          |
+| -- | ----------- |
+| K  | 密钥长度及格式     |
+| S  | 签名或密文长度     |
+| M  | 内存资源需求      |
+| P  | 性能开销        |
+| A  | API 与密码操作语义 |
+
+然后利用程序分析将变化传播至受影响的代码区域。
+
+AI 主要负责传统分析难以覆盖的隐式约束、跨模块语义和业务兼容性分析。
+
+这个方向即使完全没有 AI，也能够独立形成一个有价值的研究项目。
+
+## **3. Automated PQC Migration：自动化代码迁移**
+
+这是 AI 增益最明显的方向之一。
+
+传统工具可以利用 Coccinelle、Clang Transformer、AST Rewrite 实现模式化代码替换。
+
+但 RSA 加密迁移至 ML-KEM，并不是 API 的一对一替换。
+
+**传统代码**
+
+RSA Public Key
+
+RSA Encrypt
+
+Ciphertext
+
+**迁移后的代码**
+
+ML-KEM Encapsulation
+
+Shared Secret + KDF
+
+AES-GCM Encrypt
+
+KEM Ciphertext + AEAD Data
+
+AI 可以辅助完成跨文件修改、密钥管理改造、错误处理调整、数据格式迁移、API 生命周期管理以及编译错误修复。
+
+### **AI Agent 研究架构**
+
+CBOM + Program Analysis Evidence
+
+Migration Planning Agent
+
+Crypto API Agent
+
+Protocol Agent
+
+Compatibility Agent
+
+Patch Generation
+
+**Deterministic Verification**
+
+Build · Static Analysis · KAT · Differential Testing · Fuzzing
+
+Verified Patch / Reject & Repair
+
+这里真正的研究点不是 Agent 能不能修改代码，而是：
+
+**如何约束 Agent 生成的密码迁移代码，使其满足密码安全属性，并且不破坏原有业务逻辑。**
+
+如果只是使用 LLM 生成 OpenSSL 代码，技术壁垒并不高。
+
+## **4. Crypto Agility：密码敏捷性自动改造**
+
+很多老旧系统将密码算法与业务逻辑深度绑定。
+
+例如：
+
+```
+int verify_firmware_rsa2048(
+    const uint8_t *image,
+    const uint8_t signature[256]
+);
+```
+
+这种设计使未来每一次密码算法升级都需要修改业务层。
+
+密码敏捷改造后，可以采用类似的抽象：
+
+```
+typedef struct {
+    crypto_algorithm_t algorithm;
+    const uint8_t *data;
+    size_t length;
+} crypto_signature_t;
+
+int verify_firmware(
+    const crypto_key_t *key,
+    const uint8_t *image,
+    size_t image_len,
+    const crypto_signature_t *signature
+);
+```
+
+实际实现还需要算法策略、可信密钥绑定、格式验证和防降级机制，不能允许外部输入任意决定算法。
+
+| 研究任务    | Non-AI       | AI-assisted |
+| ------- | ------------ | ----------- |
+| 密码耦合度分析 | 调用图、依赖图      | 语义分析        |
+| 硬编码算法识别 | AST、常量传播     | 上下文理解       |
+| 密码抽象层设计 | 人工架构设计       | 自动提出重构方案    |
+| 接口迁移    | AST Rewrite  | 跨模块重构       |
+| 算法切换验证  | 状态机、测试       | 测试场景生成      |
+| 降级攻击检测  | 策略分析、Fuzzing | 攻击路径辅助推理    |
+
+### **研究创新点**
+
+可以提出一个 **Crypto Agility Score**，量化产品的密码敏捷程度，例如：
+
+- 算法硬编码比例
+- 密码 API 集中度
+- 密码模块与业务模块耦合度
+- 固定长度密码数据结构数量
+- 算法切换需要修改的代码范围
+- 密码策略集中管理程度
+
+先通过确定性指标发现问题，再由 AI 辅助重构。
+
+## **5. PQC Differential Testing：迁移差分验证**
+
+这个方向与你之前的 LLM Assist Fuzzing 研究衔接最紧密。
+
+传统差分测试通常是：
+
+\\[ f\_{\text{old}}(x)=f\_{\text{new}}(x) \\]
+
+但对于密码算法迁移，这个等式通常不成立。
+
+例如：
+
+\\[ Sign\_{\text{ECDSA}}(m)\ne Sign\_{\text{ML-DSA}}(m) \\]
+
+不仅输出长度不同，密码操作还可能具有随机性。
+
+因此需要进行**语义级差分验证（Semantic Differential Testing）**。
+
+| 验证属性   | 迁移前     | 迁移后     | 预期    |
+| ------ | ------- | ------- | ----- |
+| 合法签名验签 | Success | Success | 一致    |
+| 篡改消息验签 | Reject  | Reject  | 一致    |
+| 错误密钥验签 | Reject  | Reject  | 一致    |
+| 非法长度输入 | Reject  | Reject  | 一致    |
+| 固件启动流程 | Success | Success | 一致    |
+| 算法降级请求 | 依据旧策略   | 依据新策略   | 满足新策略 |
+| 签名字节内容 | ECDSA   | ML-DSA  | 允许不同  |
+| 内存资源消耗 | 基线      | 新开销     | 满足预算  |
+
+### **AI 的主要价值**
+
+AI 可以理解迁移前后的业务语义，辅助生成：
+
+- Test Harness
+- Test Oracle
+- Metamorphic Relations（蜕变关系）
+- 边界测试用例
+- 协议状态机测试
+- 差分结果分类
+- Crash Root Cause Analysis
+
+例如自动提出以下蜕变测试关系：
+
+\\[ Verify(pk,m,Sign(sk,m))=True \\]
+
+\\[ Verify(pk,m',Sign(sk,m))=False \\]
+
+第二条针对不同消息及有效安全参数进行测试。
+
+真正执行和判断这些安全属性的仍然应该是确定性测试程序，而不是 LLM。
+
+## **6. PQC-aware Fuzzing：迁移感知模糊测试**
+
+与直接 Fuzz OpenSSL 不同，这个研究方向主要关注 **PQC 迁移引入的新攻击面**。
+
+| 攻击面                 | 迁移引入的问题          |
+| ------------------- | ---------------- |
+| Memory Safety       | 密钥、签名长度变化        |
+| Parser              | 新 ASN.1、OID、证书格式 |
+| Protocol State      | 混合算法协商           |
+| Downgrade           | 回退至传统密码算法        |
+| Resource Exhaustion | 大报文、计算及内存开销      |
+| Error Handling      | KEM 解封装及验签异常     |
+| Compatibility       | 新旧设备交互           |
+| Key Management      | 新旧密钥格式共存         |
+
+AI 可以根据迁移 Patch、调用链、数据流和协议文档，识别值得重点测试的区域。
+
+PQC Migration Patch
+
+LLVM Change Impact Analysis
+
+LLM Semantic Risk Analysis
+
+Risk-directed Target Selection
+
+Harness Generation
+
+Seed Generation
+
+State Modeling
+
+AFL++ / LibFuzzer / Directed Fuzzing
+
+这个方向可以命名为：
+
+**Migration-aware Directed Fuzzing for Post-Quantum Cryptographic Systems**
+
+即面向后量子密码迁移的定向模糊测试。
+
+# **三、有 AI 和没有 AI，整体研究架构的区别**
+
+#### **Non-AI Framework**
+
+Source / Binary
+
+LLVM / AST / CodeQL
+
+Crypto Dependency Graph
+
+Rule-based Risk Engine
+
+Pattern-based Migration
+
+Differential Testing
+
+Migration Report
+
+#### **AI-assisted Framework**
+
+Source / Binary
+
+Program Analysis + LLM
+
+Crypto Semantic Graph
+
+Risk Reasoning Agent
+
+Migration Coding Agent
+
+AI Test Generation + Verification
+
+Migration Report
+
+AI-assisted 架构仍然保留传统程序分析和确定性安全验证能力。
+
+| 对比维度      | Non-AI | AI-assisted |
+| --------- | ------ | ----------- |
+| 结果可复现性    | 高      | 相对较低        |
+| 分析结果可解释性  | 高      | 依赖证据约束      |
+| 已知 API 识别 | 强      | 强           |
+| 未知场景泛化    | 较弱     | 潜力较高        |
+| 业务语义理解    | 较弱     | 强           |
+| 大规模扫描成本   | 较低     | 较高          |
+| 自动代码改造    | 受规则限制  | 灵活          |
+| 密码安全保证    | 依赖验证工具 | 同样依赖验证工具    |
+| 企业合规部署    | 相对容易   | 存在模型及数据合规问题 |
+| 先进 GPU 依赖 | 无      | 取决于模型规模     |
+
+# **四、研究所无法使用先进 AI，哪些研究仍然值得做？**
+
+假设你们2027年无法访问先进大模型，但仍然能够使用传统 CPU 分析工具，我会按照以下优先级开展研究。
+
+PQC Migration Impact Analysis
+
+98
+
+密码属性变化传播、跨模块影响分析
+
+PQC Semantic Differential Testing
+
+95
+
+迁移前后安全属性及业务行为验证
+
+Migration-aware Directed Fuzzing
+
+92
+
+迁移引入的新漏洞和攻击面检测
+
+Cryptographic Dependency Graph
+
+90
+
+密码调用链、数据流和依赖关系建模
+
+Crypto Agility Assessment
+
+85
+
+密码耦合度及迁移难度量化
+
+Automated CBOM Generation
+
+80
+
+规模化密码资产发现
+
+Rule-based Code Migration
+
+65
+
+针对已知迁移模式自动生成补丁
+
+LLM Migration Agent
+
+30
+
+在先进模型受限情况下优先级降低
+
+基于你的技术背景、算力限制和企业迁移需求给出的主观优先级评分。
+
+# **五、建议设计为可插拔 AI 的研究框架**
+
+不必因为无法使用先进 AI，就完全放弃 AI-assisted 的技术路线。
+
+可以将整个研究框架设计成 **AI-Optional PQC Migration Framework**。
+
+Source Code / Binary / Protocol
+
+Program Analysis Engine
+
+**Cryptographic Intermediate Representation**
+
+Crypto-IR · CBOM · Dependency Graph · Evidence
+
+**Deterministic Backend**
+
+Rules / Datalog / SMT / Graph Analysis
+
+无需 AI 即可运行
+
+**Optional AI Backend**
+
+LLM / RAG / Agent / Semantic Reasoning
+
+具备合规算力后接入
+
+Migration Planning & Impact Analysis
+
+Deterministic Security Verification
+
+其中最核心的技术资产是 **Crypto-IR（密码中间表示）**。
+
+例如：
+
+```
+crypto_operation:
+  id: crypto_001
+  algorithm: ECDSA
+  operation: sign
+  key_type: EC
+  key_bits: 256
+  output_size: 64
+
+  context:
+    purpose: firmware_signing
+    trust_boundary: secure_boot
+
+  dependencies:
+    - firmware_header.signature
+    - bootloader.verify
+    - ota_package.parser
+
+  constraints:
+    max_signature_size: 256
+    backward_compatible: true
+
+  migration:
+    candidate: ML-DSA-65
+    output_size: 3309
+    requires_format_change: true
+
+  evidence:
+    - source_location
+    - call_graph
+    - data_flow
+```
+
+这个中间表示既可以交给传统规则引擎分析，也可以交给未来的 LLM Agent 分析。
+
+从而保证当前的研究成果不会因为未来 AI 算力恢复而被淘汰。
+
+# **六、2027年研究路线规划**
+
+| 阶段 | 研究主题                          | 主要产出                  | AI 扩展点          |
+| -- | ----------------------------- | --------------------- | --------------- |
+| Q1 | Crypto Discovery              | Crypto-IR、CBOM、密码识别引擎 | 语义资产识别          |
+| Q2 | Migration Impact Analysis     | 密码依赖图、影响传播引擎          | 隐式约束推理          |
+| Q3 | Semantic Differential Testing | 自动化迁移验证框架             | Oracle 自动生成     |
+| Q4 | Migration-aware Fuzzing       | 定向 Fuzzing、迁移风险检测     | Harness、Seed 生成 |
+
+如果需要进行论文级别的研究，可以设计四组对照实验：
+
+| 实验组        | 技术方案                   |
+| ---------- | ---------------------- |
+| Baseline A | 传统规则扫描                 |
+| Baseline B | 纯 LLM 分析               |
+| Proposed A | Crypto-IR + 程序分析       |
+| Proposed B | Crypto-IR + 程序分析 + LLM |
+
+评估 Precision、Recall、迁移影响覆盖率、误报率、漏洞发现数量、人工介入时间、运行成本和迁移后安全属性通过率。
+
+即使暂时没有先进 AI 算力，也可以先完成 Baseline A 和 Proposed A，后续在合规条件允许时补充 AI 实验。
+
+# **七、最终推荐**
+
+如果只能选择三个研究点，我建议选择：
+
+# **01**
+
+**Cryptographic Migration Impact Analysis**
+
+密码迁移影响分析。充分利用 LLVM、静态分析、数据流分析能力，解决企业实际迁移难题，不依赖 AI。
+
+# **02**
+
+**Semantic Differential Testing for PQC Migration**
+
+PQC 迁移语义差分验证。研究如何在算法行为发生变化的情况下验证安全属性和业务语义。
+
+# **03**
+
+**Migration-aware Directed Fuzzing**
+
+迁移感知定向模糊测试。利用迁移影响图定位新攻击面，延续你已有的 Fuzzing 研究积累。
+
+这三个方向能够形成完整的研究闭环：**发现迁移影响 → 验证迁移正确性 → 挖掘迁移引入的漏洞。**
+
+相比重新做一个纯 LLM Agent 项目，这条路线更能发挥你的传统系统安全能力，同时保留未来引入 AI 的空间。
+
+需要说明的是，上述规划是基于通用企业密码迁移架构设计的，尚未针对三星内部实际代码库进行验证，也没有进行论文查重和现有技术检索，因此研究创新性仍需进一步确认。

@@ -1,0 +1,764 @@
+如果研究所仍然允许使用 DeepSeek-V4-Flash 这类开放权重模型，那么我会**显著提高 AI 辅助 PQC 迁移研究的优先级**，甚至将其作为2027年的主要研究方向之一。
+
+你们目前的限制并非完全不能使用 AI，而是不能依赖最先进的闭源模型及其配套算力。研究思路应该从追求模型本身的能力上限，转变为：
+
+**利用程序分析提供精准上下文，利用领域知识约束模型推理，利用确定性工具验证 AI 生成结果。**
+
+结合你已有的四年系统安全、LLVM、LLM-assisted Fuzzing、Agent Security 研究经验，我认为你没有必要从头转型做纯数学密码学研究，而可以重点从事 **AI-assisted Cryptographic Software Engineering（AI 辅助密码软件工程）**。
+
+# **一、最新研究现状**
+
+截至2026年12月30日，有几项研究成果值得你们特别关注。
+
+| 研究项目                                                                                                                                                          | 已实现的能力                            | 对你们的启示               |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- | -------------------- |
+| [IBM CBOMkit](https://github.com/cbomkit/cbomkit?utm_source=chatgpt.com)                                                                                      | 密码资产扫描、CycloneDX CBOM生成           | 基础密码资产扫描已有成熟工具       |
+| [Fraunhofer PQCBOM](https://www.aisec.fraunhofer.de/en/fields-of-expertise/SAS/pqcbom-cryptography-inventory-for-the-quantum-era.html?utm_source=chatgpt.com) | 基于代码属性图分析密码资产、数据流与函数调用            | 单纯引入密码依赖图已不足以构成明确创新  |
+| [PQCMigrate-Bench](https://arxiv.org/abs/2612.06106?utm_source=chatgpt.com)                                                                                   | 基于真实开源软件变更评估 LLM Agent 的 PQC 迁移能力 | 可以直接作为迁移 Agent 的研究基准 |
+| [LLM-based PQC Code Migration](https://arxiv.org/abs/2606.07341?utm_source=chatgpt.com)                                                                       | 利用领域微调进行密码代码迁移和功能验证               | 小模型结合领域知识具有实际潜力      |
+| [Google OSS-Fuzz LLM](https://google.github.io/oss-fuzz/research/llms/target_generation/?utm_source=chatgpt.com)                                              | 使用 LLM 自动生成 Fuzz Harness          | 可以进一步研究密码迁移特有的验证与攻击面 |
+| [NIST Crypto Agility](https://csrc.nist.gov/pubs/cswp/39/upd1/considerations-for-achieving-crypto-agility/final?utm_source=chatgpt.com)                       | 密码敏捷性技术与实践指导                      | 可作为企业迁移及评估体系的设计依据    |
+
+以上工作说明，研究领域已经逐步从密码资产发现，向自动化迁移、跨模块分析及迁移正确性验证发展。
+
+[image](https://www.google.com/s2/favicons?domain=https://github.com\&sz=32)
+
+GitHub+5
+
+
+
+## **1. 一个特别值得关注的新基准：PQCMigrate-Bench**
+
+这篇2026年12月发布的预印本，收集了17个开源仓库、9种编程语言中的22个真实 PQC 迁移任务，对闭源先进模型和 Flash 级别模型进行了对比。
+
+**完整迁移任务通过率**
+
+GPT-6.2 Sol
+
+12/22（55%）
+
+GLM 5.3 Flash
+
+11/22（50%）
+
+**细粒度组件测试通过率**
+
+GPT-6.2 Sol
+
+67%
+
+GLM 5.3 Flash
+
+57%
+
+来源：PQCMigrate-Bench，2026年12月。完整任务样本仅22个，不能据此推断所有Flash模型均具有相同能力。
+
+这个结果对你们非常有价值：**在该限定任务集上，Flash 级别模型与先进闭源模型之间的差距，并没有想象中那么大。** 当然，该实验使用的是 GLM 5.3 Flash 而非 DeepSeek-V4-Flash，后者的实际迁移表现仍需单独测量。
+
+[image](https://www.google.com/s2/favicons?domain=https://arxiv.org\&sz=32)
+
+arxiv.org+1
+
+
+
+你们完全可以研究：如何通过静态分析、密码领域知识库和验证反馈，让本地部署模型实现更可靠的 PQC 迁移。
+
+# **二、DeepSeek-V4-Flash 能承担哪些研究任务？**
+
+DeepSeek-V4-Flash 虽然定位为 Flash 模型，但实际上是一个相当大的 MoE 模型。
+
+总参数量
+
+# **284B**
+
+激活参数量
+
+# **13B**
+
+V4 Flash 上下文
+
+# **1M**
+
+Tokens
+
+2026年7月31日发布的 [DeepSeek-V4-Flash-0731](https://huggingface.co/deepseek-ai/DeepSeek-V4-Flash-0731?utm_source=chatgpt.com) 还进一步增强了 Agent 能力，采用 MIT 许可证。
+
+[image](https://www.google.com/s2/favicons?domain=https://huggingface.co\&sz=32)
+
+Hugging Face+1
+
+
+
+对于 PQC 迁移这样的专业任务，模型需要掌握的知识范围其实是有限的。可以使用 RAG、程序切片、API 约束和工具调用弥补通用能力的不足。
+
+| 研究任务            | Flash 模型预期适用性 | 是否必须使用先进闭源模型 |
+| --------------- | ------------- | ------------ |
+| 密码 API 识别和分类    | 很高            | 否            |
+| 自定义密码封装函数识别     | 高             | 否            |
+| 密码用途语义分析        | 高             | 否            |
+| 迁移文档与代码关联       | 高             | 否            |
+| 局部密码 API 改造     | 高             | 否            |
+| Fuzz Harness 生成 | 高             | 否            |
+| 单元测试及异常测试生成     | 高             | 否            |
+| 跨模块迁移影响分析       | 中高，需图分析辅助     | 否            |
+| 整个仓库自主迁移        | 中，需分解任务       | 否，但难度较高      |
+| 复杂密码协议重新设计      | 较低            | 任何模型都需要专家验证  |
+| 密码学安全证明         | 低             | 应以形式化方法为主    |
+| 新密码算法设计与实现      | 不建议自主完成       | 应以密码学专家为主    |
+
+上述适用性是研究假设，而不是已经完成的 DeepSeek-V4-Flash 实测结果。
+
+# **三、重新评估值得开展的研究方向**
+
+### **2027年研究方向综合优先级**
+
+AI辅助PQC迁移验证
+
+98
+
+差分测试、安全属性、自动Test Oracle
+
+AI辅助迁移影响分析
+
+96
+
+程序切片、密码属性传播、隐式约束发现
+
+受约束的PQC迁移Agent
+
+95
+
+自动生成并验证跨模块迁移补丁
+
+语义级CBOM
+
+90
+
+自定义密码封装、业务用途、证据追踪
+
+迁移感知Fuzzing
+
+88
+
+迁移引入的新漏洞和兼容性风险
+
+Crypto Agility自动重构
+
+84
+
+密码与业务解耦、算法策略管理
+
+PQC运行时检测
+
+78
+
+实际算法协商、策略违规和回退检测
+
+PQC算法性能及侧信道
+
+65
+
+性能分析、嵌入式实现安全
+
+主观优先级评分，综合技术创新空间、企业落地价值、模型适用性及你现有的研究积累，不代表实测性能。
+
+下面具体拆解六个值得立项的研究方向。
+
+## **方向一：AI-assisted Semantic CBOM**
+
+**基于程序分析与大模型的语义级密码资产发现**
+
+推荐程度：★★★★★
+
+传统的 CBOM 已经能够识别 RSA、ECDSA、AES、OpenSSL 等密码资产。如果再做一个基于规则或 LLM 的密码 API 扫描工具，创新性相对有限。
+
+真正值得研究的是企业内部大量自定义封装的密码函数。
+
+例如：
+
+```
+int generate_token(Context *ctx, Buffer *out);
+int authenticate_device(Session *s);
+int verify_package(const Package *pkg);
+int secure_transfer(Message *msg);
+```
+
+仅从函数名字无法判断其真实密码算法、用途和依赖关系。
+
+C/C++ Source Code / LLVM IR
+
+**传统程序分析**Call Graph、数据流、参数追踪、函数切片
+
+**密码知识库**API、算法、协议、密钥格式与标准
+
+**DeepSeek-V4-Flash**
+
+识别未知密码封装、推断用途、关联上下游
+
+Evidence-grounded Semantic CBOM
+
+预期输出不仅是密码算法名称，还可以是：
+
+```
+crypto_asset:
+  algorithm: ECDSA-P256
+  operation: verify
+  purpose: firmware_authentication
+
+  wrapper:
+    function: verify_package
+
+  dependencies:
+    - firmware_header
+    - bootloader
+    - ota_update_service
+
+  migration_constraints:
+    - fixed_signature_length
+    - format_compatibility
+    - hardware_trust_anchor
+
+  evidence:
+    - source_location
+    - call_path
+    - dataflow_path
+```
+
+### **核心研究点**
+
+- 如何发现没有出现在密码 API 规则库中的自定义封装函数。
+- 如何利用调用链和数据流确认算法的业务用途。
+- 如何通过动态追踪确认静态分析发现的密码资产是否实际运行。
+- 如何为模型推断建立可追踪证据和可信度等级。
+- 如何识别现有 CBOM 无法直接表达的迁移约束。
+
+**建议：将 Semantic CBOM 作为整个研究平台的数据基础，而不是唯一的年度研究目标。**
+
+## **方向二：AI-assisted PQC Migration Impact Analysis**
+
+**AI辅助密码迁移影响范围分析**
+
+推荐程度：★★★★★
+
+这是我认为最适合你 LLVM 和程序分析背景的研究点。
+
+密码迁移实际上不仅是替换 API，而是密码操作的属性发生变化，并向整个软件系统传播。
+
+以 ECDSA P-256 的原始签名格式迁移至 ML-DSA-65 为例。
+
+ECDSA P-256
+
+# **64 B**
+
+原始 r‖s 编码
+
+ML-DSA-65
+
+# **3,309 B**
+
+标准签名长度
+
+签名长度变化
+
+## **51.7 倍**
+
+迁移后影响可能一直传播到从未调用过密码 API 的业务代码。
+
+可以将一次密码迁移建模为：
+
+\\[ \Delta C=(\Delta L,\Delta F,\Delta A,\Delta S,\Delta R) \\]
+
+- L：密码数据长度。
+- F：序列化及密钥编码格式。
+- A：API 调用语义。
+- S：协议状态和调用顺序。
+- R：内存、计算及通信资源需求。
+
+然后通过程序分析建立影响传播路径。
+
+### **AI 与传统分析的分工**
+
+| 分析任务           | 传统方法                | DeepSeek 辅助 |
+| -------------- | ------------------- | ----------- |
+| 密码数据流传播        | LLVM、SVF、CodeQL     | 不需要         |
+| 固定长度 Buffer 发现 | 常量传播、Range Analysis | 辅助分析间接约束    |
+| 序列化格式依赖        | AST、类型和字段分析         | 理解消息格式及字段含义 |
+| IPC 跨进程分析      | 接口模型、调用图            | 关联发送端和接收端   |
+| 业务兼容性          | 规则、人工建模             | 阅读协议和业务文档   |
+| 第三方组件依赖        | 构建系统、依赖图            | 理解外部接口约束    |
+| 迁移修改范围         | Program Slicing     | 推荐需要修改的关联模块 |
+
+这里可以设计一个 **Crypto-aware Program Slicing** 算法。
+
+它不只是将与密码函数直接关联的代码提交给模型，而是按照待迁移的密码属性，分别提取长度、格式、生命周期和安全策略相关的程序切片。
+
+相比普通 RAG，这种上下文选择会更有针对性，也更适合 Flash 模型。
+
+### **潜在论文研究问题**
+
+- 是否能提高受影响代码定位的 Recall？
+- 是否能以更少的上下文 Token 获得更高的迁移成功率？
+- 是否能发现传统数据流分析无法关联的隐式约束？
+- 迁移前能否预测某一补丁会破坏哪些测试或外部接口？
+
+这比单纯进行代码扫描更具有研究空间。
+
+## **方向三：Constraint-guided PQC Migration Agent**
+
+**基于密码约束的自动化迁移 Agent**
+
+推荐程度：★★★★★
+
+这个方向最能继承你过去两年的 Agent 和 LLM 研究经验。
+
+普通 Coding Agent 的流程是阅读代码、生成 Patch、编译、运行测试。而密码迁移 Agent 需要额外理解密码学约束，防止生成虽然能够运行、但实际上不安全的代码。
+
+例如：
+
+| 迁移类型                  | 主要挑战             |
+| --------------------- | ---------------- |
+| OpenSSL 1.1 → 3.x     | API、Provider、兼容性 |
+| RSA 签名 → ML-DSA       | 签名格式、密钥类型、验签逻辑   |
+| RSA 密钥传输 → ML-KEM     | 密钥封装与业务加密逻辑分离    |
+| ECDH → Hybrid KEM     | 协议状态、共享秘密派生      |
+| 固定算法 → Crypto Agility | 接口抽象、策略控制        |
+| 旧版 Kyber → ML-KEM     | 标准差异、编码与兼容性      |
+
+OpenSSL 官方已经提供 ML-KEM 和 ML-DSA 的 EVP 接口，可以作为代码迁移的目标 API 基础。
+
+[image](https://www.google.com/s2/favicons?domain=https://docs.openssl.org\&sz=32)
+
+OpenSSL Documentation+1
+
+
+
+### **建议采用受约束的 Agent 架构**
+
+Crypto-IR / CBOM
+
+Migration Knowledge Base
+
+**Migration Planning Agent**
+
+Migration Task / Constraint / Code Slice
+
+**DeepSeek Coding Agent**
+
+Candidate Patch
+
+Build Verification
+
+Static Security Check
+
+Functional Testing
+
+Crypto Policy Check
+
+Pass → 人工审查
+
+Fail → 反馈修复
+
+重点不是让 DeepSeek 一次性修改整个代码仓库，而是将复杂迁移任务分解为多个可独立验证的子任务：
+
+1. 密钥生成迁移。
+2. 密钥序列化迁移。
+3. 签名或密钥封装迁移。
+4. 消息结构迁移。
+5. 协议兼容性改造。
+6. 安全策略及异常处理。
+7. 回归测试。
+
+### **核心创新点**
+
+可以研究一种 **基于密码依赖图的任务分解及验证反馈机制**，使资源受限的开放权重模型也能完成复杂的仓库级迁移。
+
+相比通用 Coding Agent，重点是在密码约束、任务调度和验证机制上做创新，而不只是更换 Prompt。
+
+## **方向四：AI-assisted Semantic Differential Testing**
+
+**AI辅助PQC迁移语义差分验证**
+
+推荐程度：★★★★★，个人最推荐。
+
+这个方向不仅能够验证 AI 生成的代码，还能够验证其他开发团队人工完成的 PQC 迁移。
+
+即使三星总部负责迁移，你们研究所只负责迁移后的安全评估，这个方向依然具有价值。
+
+普通差分测试比较两个程序的输出是否一致：
+
+\\[ f\_{old}(x)=f\_{new}(x) \\]
+
+但 PQC 迁移后，签名、密钥、密文等输出本来就不一样。因此应该对业务行为和密码安全属性进行比较。
+
+迁移前后代码 + Migration Patch
+
+**LLM Semantic Oracle Generation**
+
+推断应保持的业务行为与新增的安全约束
+
+统一测试输入与安全属性
+
+Original System
+
+Migrated System
+
+**Deterministic Differential Validator**
+
+预期行为差异
+
+安全或兼容性回归
+
+### **关键研究任务**
+
+| 验证属性   | 示例                   |
+| ------ | -------------------- |
+| 功能等价性  | 合法固件仍能正确验证           |
+| 负向安全属性 | 非法签名不能通过验证           |
+| 协议兼容性  | 新旧设备按既定策略通信          |
+| 密码策略   | 必须使用 PQC 的连接不能静默回退   |
+| 资源约束   | 内存、CPU、Flash占用满足设备预算 |
+| 错误语义   | 异常处理符合目标算法及协议规范      |
+| 信任约束   | 新密钥仍绑定正确的设备或信任实体     |
+| 格式验证   | 新旧格式不能发生类型混淆         |
+
+需要特意注意，某些密码算法存在不同的错误语义。例如 ML-KEM 的隐式拒绝机制意味着验证器不能简单地假设每个被篡改的密文都会导致解封装 API 返回错误。
+
+因此 Test Oracle 应来自算法规范、协议策略及业务需求，而不是由 LLM 自由定义。
+
+你们可以使用 [Wycheproof](https://github.com/C2SP/wycheproof?utm_source=chatgpt.com)、[CCTV](https://github.com/C2SP/CCTV?utm_source=chatgpt.com) 等现有密码测试向量，结合业务级测试实现多层验证。
+
+[image](https://www.google.com/s2/favicons?domain=https://github.com\&sz=32)
+
+GitHub+1
+
+
+
+### **潜在论文题目**
+
+> **Semantic Differential Validation of Post-Quantum Cryptography Migrations with LLM-Assisted Security Oracles**
+
+这个方向有一个很大的优势：**模型能力不足时，仍可以依靠人工安全属性、规则库和程序分析继续推进。**
+
+## **方向五：PQC Migration-aware Directed Fuzzing**
+
+**迁移感知的定向模糊测试**
+
+推荐程度：★★★★★
+
+你此前已经做过 LLVM、驱动状态机以及 LLM-assisted Fuzzing，这一方向是技术延续性最强的。
+
+与直接 Fuzz OpenSSL 的区别在于：研究重点不是密码算法内部实现，而是密码迁移在产品集成过程中新增的攻击面和缺陷。
+
+| 迁移变化      | 优先验证的缺陷          |
+| --------- | ---------------- |
+| 签名长度增大    | 固定长度内存访问异常       |
+| 公钥格式变化    | 序列化、反序列化错误       |
+| 算法标识增加    | OID及算法类型处理错误     |
+| Hybrid 模式 | 协商状态机及策略执行异常     |
+| 兼容旧算法     | 非预期算法回退          |
+| KEM 新增流程  | API异常处理与密钥生命周期问题 |
+| 握手数据量增加   | 分片处理及资源耗尽风险      |
+| 固件签名迁移    | 新旧版本格式兼容性问题      |
+
+### **和传统 LLM-assisted Fuzzing 的区别**
+
+- 利用迁移补丁识别新增代码区域。
+- 利用密码依赖图找出受到迁移影响但未被修改的代码。
+- 利用 DeepSeek 生成特定密码场景的 Harness。
+- 利用协议状态和密码格式指导 Seed 生成。
+- 利用迁移风险进行 AFL++ 的目标选择。
+- 利用差分验证发现没有 Crash 的逻辑回归问题。
+
+Google OSS-Fuzz 已经探索通用 LLM Harness 生成，因此仅做 Harness 自动生成不够新颖，更值得研究的是如何将**密码属性变化与定向 Fuzzing 的目标选择结合起来**。
+
+[image](https://www.google.com/s2/favicons?domain=https://google.github.io\&sz=32)
+
+OSS-Fuzz
+
+
+
+## **方向六：AI-assisted Crypto Agility Refactoring**
+
+**AI辅助密码敏捷性重构**
+
+推荐程度：★★★★☆
+
+与直接迁移不同，这个方向关注如何让产品在未来能够低成本再次替换密码算法。
+
+传统系统中的密码算法可能被硬编码在各个业务模块中。
+
+**迁移前：强耦合**
+
+**迁移后：密码敏捷**
+
+NIST 在2026年更新的 Crypto Agility 白皮书中也将密码算法替换能力与系统安全性、持续运行能力联系起来。
+
+[image](https://www.google.com/s2/favicons?domain=https://csrc.nist.gov\&sz=32)
+
+csrc.nist.gov
+
+
+
+你们可以研究：
+
+- Crypto Coupling Analysis：密码与业务逻辑耦合度分析。
+- Crypto Agility Metrics：密码敏捷性量化评估。
+- Automatic Abstraction：自动寻找密码抽象边界。
+- Policy-driven Refactoring：基于密码策略进行代码重构。
+- Agility Verification：验证重构后算法切换符合安全策略。
+
+不过这个方向对产品架构权限的要求较高。如果研究所只能做代码安全分析、不能实际修改产品架构，建议降低优先级。
+
+# **四、怎样让 Flash 模型达到更好的研究效果？**
+
+不建议直接用 DeepSeek-V4-Flash 对整个产品代码库进行自主分析。
+
+更合理的是构建一个**专业化、证据驱动的密码迁移 Agent**。
+
+| 增强手段                  | 解决的问题              | 建议优先级 |
+| --------------------- | ------------------ | ----- |
+| Crypto-aware Code RAG | 找到真实 API、协议规范和迁移范例 | P0    |
+| Program Slicing       | 减少无关代码及上下文消耗       | P0    |
+| Crypto-IR             | 将复杂代码转换为结构化信息      | P0    |
+| Tool Calling          | 将调用链、数据流分析交给专业工具   | P0    |
+| Verification Feedback | 利用测试结果纠正错误推理       | P0    |
+| Task Decomposition    | 减少长链路推理失败          | P0    |
+| 多轮候选方案验证              | 提升迁移可靠性            | P1    |
+| 领域 SFT / LoRA 微调      | 改善特定任务和API使用能力     | P2    |
+| 大规模强化学习训练             | 提升复杂任务能力           | 暂不推荐  |
+
+## **不建议一开始就进行模型微调**
+
+应该先建立基准，确定 DeepSeek 究竟在哪些方面表现不好。
+
+如果失败原因是没有获取正确代码上下文，那么应该优化程序分析和 RAG。
+
+如果失败原因是模型不了解新版 OpenSSL API，那么应该增加版本对应的技术文档及验证反馈。
+
+如果失败原因是复杂任务规划，则应该优化任务分解。
+
+只有当这些方法仍无法解决大量重复性错误时，才值得考虑 SFT 或 LoRA。
+
+另外，V4-Flash 的13B激活参数不代表它只需要13B模型的显存。即使将284B参数全部按4-bit计算，仅权重理论大小也约142GB，实际混合精度权重及推理所需资源会更高。因此必须确认研究所剩余的合规算力和推理框架支持情况。
+
+# **五、建议立项的完整研究框架**
+
+我建议你们将各研究点统一为一个具有独立核心技术的系统。
+
+### **项目名称**
+
+**CryptoMigrate — AI-Assisted PQC Migration and Security Validation Framework**
+
+AI辅助后量子密码迁移与安全验证框架
+
+建议总体技术架构
+
+Source Code
+
+Binary / Firmware
+
+Network / Config
+
+**Layer 1 — Crypto Discovery**
+
+LLVM / CodeQL
+
+Binary Analysis
+
+Runtime Trace
+
+**Layer 2 — Cryptographic Intermediate Representation**
+
+Semantic CBOM · Crypto Dependency Graph · Migration Constraints
+
+**Layer 3 — Local LLM Reasoning Engine**
+
+DeepSeek-V4-Flash + Crypto RAG + Tool Calling
+
+Impact Analysis
+
+Migration Planning
+
+Oracle Generation
+
+**Layer 4 — Migration & Security Validation**
+
+Patch Generation
+
+Differential Testing
+
+Policy Verification
+
+Directed Fuzzing
+
+**Layer 5 — PQC Migration Assurance Report**
+
+密码资产 · 影响范围 · 迁移补丁 · 安全证据 · 剩余风险
+
+建议重点研究的技术层
+
+## **推荐的技术栈**
+
+| 模块        | 技术选型                       |
+| --------- | -------------------------- |
+| 模型推理      | 合规部署的 DeepSeek-V4-Flash    |
+| Agent 编排  | LangGraph、DeepAgent        |
+| C/C++ AST | Clang LibTooling           |
+| LLVM 数据流  | LLVM Pass、SVF              |
+| 代码属性图     | Joern、CodeQL               |
+| 密码资产格式    | CycloneDX CBOM + 扩展字段      |
+| 知识检索      | BM25、向量检索、代码图检索            |
+| 迁移代码生成    | Clang Transformer、Agent    |
+| 密码库       | OpenSSL 3.5+               |
+| PQC 实验组件  | liboqs、oqs-provider        |
+| 形式化约束     | Z3                         |
+| 动态分析      | eBPF、Frida                 |
+| 安全测试      | AFL++、libFuzzer、ASan、UBSan |
+| 测试向量      | NIST ACVP、Wycheproof、CCTV  |
+
+这里的 OQS 组件主要用于研究、原型验证与兼容性实验，不应直接视为已经满足生产安全要求的密码实现。其官方项目本身也明确说明了这一限制。
+
+[image](https://www.google.com/s2/favicons?domain=https://github.com\&sz=32)
+
+GitHub
+
+
+
+# **六、针对三星产品和内部 IT 系统的落地场景**
+
+| 场景                       | 可研究内容              | 优先级 |
+| ------------------------ | ------------------ | --- |
+| 产品 C/C++ Native Service  | 密码资产发现、封装识别、迁移影响分析 | P0  |
+| 固件及 OTA 签名               | 签名长度、格式、信任链与兼容性验证  | P0  |
+| 内部 HTTPS、TLS 服务          | 混合密钥交换、实际协商与策略检测   | P0  |
+| 企业 PKI                   | 证书、CA及密钥生命周期迁移     | P1  |
+| Android Keystore / TEE   | 密码调用链、硬件支持分析       | P1  |
+| IoT 与嵌入式设备               | 内存、Flash、CPU资源约束   | P1  |
+| Bootloader / Secure Boot | 信任根、签名格式及启动验证      | P1  |
+| 内部 Java/Python 服务        | 密码 API 识别、迁移补丁生成   | P1  |
+| HSM / 安全芯片               | 密码接口、硬件兼容性分析       | P2  |
+
+我建议选择两个不同的试点：
+
+- **产品侧：** 一个 C/C++ 固件签名或 OTA 验签组件。
+- **IT 侧：** 一个 HTTPS/TLS 服务端及其客户端。
+
+这样可以同时覆盖数字签名迁移、密钥交换迁移两种最主要的 PQC 场景，又不必一开始就涉及整个产品生态。
+
+# **七、怎么设计论文级别的实验？**
+
+可以直接利用 PQCMigrate-Bench，同时补充与你们产品更相关的 C/C++ 迁移任务。
+
+## **实验组**
+
+| 实验组        | 方法                                      |
+| ---------- | --------------------------------------- |
+| Baseline 1 | 传统规则与静态分析                               |
+| Baseline 2 | 原生 DeepSeek-V4-Flash Agent              |
+| Baseline 3 | DeepSeek + 文本 RAG                       |
+| Proposed 1 | DeepSeek + Crypto-aware Program Slicing |
+| Proposed 2 | DeepSeek + Crypto-IR + 约束验证             |
+| Proposed 3 | 完整系统 + 差分验证反馈                           |
+
+核心目标不是证明 DeepSeek 比 GPT 或 Claude 更好，而是证明**相同的 DeepSeek 模型经过专业化的系统增强后，可以显著提升密码迁移的质量和可靠性**。
+
+## **评价指标**
+
+| 评价维度    | 具体指标                   |
+| ------- | ---------------------- |
+| 资产发现    | Precision、Recall、F1    |
+| 影响分析    | 受影响函数覆盖率、误报率           |
+| 自动迁移    | 编译通过率、任务解决率            |
+| 安全性     | 安全属性通过率、额外引入缺陷数量       |
+| 验证能力    | Mutation Score、回归缺陷检出率 |
+| Fuzzing | 分支覆盖率、目标到达率、有效缺陷数量     |
+| 模型成本    | Token消耗、推理耗时           |
+| 工程价值    | 人工审查和迁移时间              |
+
+尤其应该通过独立的隐藏测试集，与 Agent 可见的测试集分离，避免模型为了通过测试而修改验证逻辑。
+
+此外，公开迁移补丁可能已进入模型训练数据，需要补充模型发布后产生的迁移任务或经授权的内部代码测试集，以降低数据污染风险。
+
+# **八、2027年研究计划**
+
+## **Q1**
+
+**Crypto Discovery & Model Benchmark**
+
+- 学习 ML-KEM、ML-DSA 及 OpenSSL EVP。
+- 搭建 DeepSeek 推理与 Agent 运行环境。
+- 复现 PQCMigrate-Bench。
+- 初步完成密码资产分析及 Crypto-IR。
+
+  产出：密码数据集、模型评估基线、CBOM原型。
+
+## **Q2**
+
+**Crypto-aware Migration Impact Analysis**
+
+- 构建密码依赖图。
+- 设计密码属性传播算法。
+- 实现面向迁移的程序切片。
+- 实现 AI 辅助迁移规划。
+
+  产出：迁移影响分析工具、首个内部试点。
+
+## **Q3**
+
+**Automated Migration & Differential Validation**
+
+- 实现受约束的迁移 Agent。
+- 自动生成语义测试 Oracle。
+- 实现迁移前后的差分验证。
+- 增加验证反馈及错误修复机制。
+
+  产出：完整迁移验证原型、对照实验结果。
+
+## **Q4**
+
+**Migration-aware Fuzzing & Product Integration**
+
+- 开展迁移后的定向 Fuzzing。
+- 验证真实产品及内部 IT 组件。
+- 完成安全评估与性能分析。
+- 根据实验结果准备专利和论文。
+
+  产出：产品级迁移验证工具、安全缺陷报告及研究成果。
+
+# **九、最终建议**
+
+如果整个年度只有一名核心研究人员，我不会建议同时完整实现上述六个方向，而会选择一个共享基础设施、两个核心研究课题。
+
+基础设施
+
+**Semantic CBOM + Crypto-IR**
+
+提供密码资产、调用链、业务语义以及迁移约束信息。
+
+核心课题 A
+
+## **Crypto-aware Migration Agent**
+
+通过密码依赖图、程序切片与迁移任务分解，增强开源模型的仓库级代码迁移能力。
+
+核心课题 B
+
+## **PQC Semantic Differential Validation**
+
+利用 AI 生成安全属性和测试场景，以确定性验证及 Fuzzing 保障迁移质量。
+
+这两个课题的结合能够形成完整闭环：**分析 → 迁移 → 验证 → 反馈修复**。
+
+而且相较于单纯开发一个 CBOM 扫描平台，你能够同时积累以下职业能力：
+
+- Post-Quantum Cryptography Engineering
+- Cryptographic Software Migration
+- Crypto Agility
+- AI-assisted Secure Software Engineering
+- Automated Security Verification
+
+这些能力既延续了你之前的系统安全研究路线，也能为未来澳洲求职提供一个完整的密码安全研究项目。
+
+**我的总体判断是，既然还能使用 DeepSeek-V4-Flash 级别的模型，就没有必要退回到纯传统静态分析。更值得做的是研究如何利用确定性工具和密码领域知识，让合规部署的开放权重模型完成可靠的安全工程。**
+
+目前的方案尚未针对三星实际代码进行实验，也未完成专利查新与全面的论文查重；研究优先级和创新空间属于基于公开资料的初步判断。建议先用一个月复现 PQCMigrate-Bench，再根据 DeepSeek 的真实失败案例决定具体的研究切入点。
